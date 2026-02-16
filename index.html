@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gieo Quẻ HUST Ultimate - @ducsensei</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Playfair+Display:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-red: #8a0000;
+            --bright-red: #d90000;
+            --gold: #ffd700;
+            --gold-shine: #fff5cc;
+            --dark-overlay: rgba(0, 0, 0, 0.75);
+        }
+
+        body {
+            margin: 0; padding: 0; height: 100vh;
+            font-family: 'Nunito', sans-serif;
+            background-color: #111;
+            /* Ảnh nền HUST */
+            background-image: url('https://bcp.cdnchinhphu.vn/334894974524682240/2022/12/5/dhbkhn-6920-1658994052-1-16702134834751920701721.jpg');
+            background-size: cover; background-position: center; background-attachment: fixed;
+            overflow: hidden; /* Chặn thanh cuộn */
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        /* Lớp phủ tối nền */
+        .overlay-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.8) 100%);
+            z-index: 1;
+        }
+
+        /* Canvas Pháo hoa */
+        #canvas-firework {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2; pointer-events: none;
+        }
+
+        /* Container chính */
+        .main-container {
+            position: relative; z-index: 10;
+            text-align: center;
+            width: 90%; max-width: 500px;
+        }
+
+        /* Tiêu đề & Chữ ký */
+        h1 {
+            font-family: 'Dancing Script', cursive;
+            font-size: 3.5rem;
+            color: var(--gold);
+            margin: 0;
+            text-shadow: 0 0 10px var(--bright-red), 2px 2px 0 #000;
+            animation: titleFloat 3s ease-in-out infinite;
+        }
+        
+        .signature {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 5px 20px;
+            border: 1px solid var(--gold);
+            border-radius: 50px;
+            color: var(--gold-shine);
+            font-size: 0.9rem;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            letter-spacing: 1px;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+        }
+
+        /* Khu vực Ống Xăm */
+        .shaker-area {
+            margin-top: 40px;
+            position: relative;
+            cursor: pointer;
+            height: 200px;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #ong-xam {
+            font-size: 140px;
+            filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
+            transition: transform 0.2s;
+            user-select: none;
+            z-index: 20;
+        }
+        
+        .shaker-area:active #ong-xam { transform: scale(0.95); }
+
+        /* Nút bấm */
+        .btn-action {
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: linear-gradient(135deg, var(--gold), #ffec8b, var(--gold));
+            background-size: 200% auto;
+            border: none; border-radius: 50px;
+            color: var(--primary-red);
+            font-size: 1.1rem; font-weight: 800; text-transform: uppercase;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+            cursor: pointer;
+            transition: 0.5s;
+            animation: btnShine 3s infinite linear;
+        }
+        .btn-action:hover { background-position: right center; transform: translateY(-3px); }
+
+        /* --- PHẦN HIỂN THỊ KẾT QUẢ (MODAL 3D) --- */
+        .result-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            display: none; /* Ẩn mặc định */
+            justify-content: center; align-items: center;
+            perspective: 1000px; /* Quan trọng cho 3D */
+        }
+
+        /* Hào quang xoay tròn (God Rays) */
+        .god-rays {
+            position: absolute; width: 800px; height: 800px;
+            background: repeating-conic-gradient(from 0deg, rgba(255, 215, 0, 0.1) 0deg 10deg, transparent 10deg 20deg);
+            border-radius: 50%;
+            animation: spinRay 20s linear infinite;
+            z-index: 101;
+            pointer-events: none;
+        }
+
+        /* Thẻ bài kết quả (Card container) */
+        .card-container {
+            width: 320px; height: 500px;
+            position: relative;
+            transform-style: preserve-3d;
+            z-index: 105;
+            transition: transform 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            opacity: 0;
+            transform: translateY(100px) rotateY(180deg); /* Trạng thái ban đầu */
+        }
+
+        /* Mặt trước và sau của thẻ */
+        .card-face {
+            position: absolute; width: 100%; height: 100%;
+            backface-visibility: hidden; /* Ẩn mặt sau khi xoay */
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.5);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 20px; box-sizing: border-box;
+        }
+
+        /* Mặt sau (Lưng bài - Màu đỏ) */
+        .card-back {
+            background: linear-gradient(135deg, #800000, #b30000);
+            border: 5px solid var(--gold);
+            transform: rotateY(180deg);
+        }
+        .card-back::after { content: 'LỘC'; font-size: 80px; color: var(--gold); font-family: 'Playfair Display', serif; border: 3px solid var(--gold); padding: 20px; border-radius: 50%; }
+
+        /* Mặt trước (Nội dung - Màu giấy) */
+        .card-front {
+            background: linear-gradient(to bottom, #fffdf0, #fff);
+            border: 5px solid var(--gold);
+            color: var(--primary-red);
+            transform: rotateY(0deg);
+            text-align: center;
+        }
+        
+        .card-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem; color: var(--primary-red);
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--gold);
+            padding-bottom: 10px; width: 100%;
+        }
+
+        .card-content {
+            font-size: 1.3rem; font-weight: bold; line-height: 1.6;
+        }
+
+        .close-btn {
+            margin-top: 30px;
+            padding: 10px 30px;
+            background: var(--primary-red); color: #fff;
+            border: none; border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes titleFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes btnShine { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+        @keyframes spinRay { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        
+        /* Hiệu ứng Rung lắc mạnh */
+        .shake-hard { animation: shakeHard 0.5s infinite; }
+        @keyframes shakeHard {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-3px, -2px) rotate(-5deg); }
+            20% { transform: translate(-3px, 0px) rotate(5deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(5deg); }
+            50% { transform: translate(-1px, 2px) rotate(-5deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-5deg); }
+            80% { transform: translate(-1px, -1px) rotate(5deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-5deg); }
+        }
+
+        /* Hoa đào rơi */
+        .sakura {
+            position: absolute; background-color: #ffb7b2;
+            border-radius: 100% 0 100% 0; opacity: 0.8;
+            animation: fall-sakura linear infinite;
+            z-index: 5;
+        }
+        @keyframes fall-sakura {
+            0% { top: -10%; transform: rotate(0deg) translateX(0); }
+            100% { top: 110%; transform: rotate(360deg) translateX(100px); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="overlay-bg"></div>
+    <div id="sakura-container"></div>
+    
+    <canvas id="canvas-firework"></canvas>
+
+    <div class="main-container">
+        <h1>Gieo Quẻ HUST</h1>
+        <div class="signature">Ultimate Edition by @ducsensei</div>
+        
+        <div class="shaker-area" onclick="gieoQue()">
+            <div id="ong-xam">🧧</div>
+        </div>
+        
+        <p style="color: #ddd; font-style: italic;">Chạm vào bao lì xì để xin lộc thánh</p>
+    </div>
+
+    <div class="result-overlay" id="result-overlay">
+        <div class="god-rays"></div>
+        
+        <div class="card-container" id="card-3d">
+            <div class="card-face card-back"></div>
+            <div class="card-face card-front">
+                <div class="card-title">THÁNH PHÁN</div>
+                <div class="card-content" id="final-text">...</div>
+                <button class="close-btn" onclick="closeResult()">Nhận Lộc</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // === DỮ LIỆU CỦA BẠN ===
+    const danhSachQue = [
+        "🧧 ĐẠI CÁT (Bách Khoa): Kỳ này qua môn vèo vèo, GPA tăng vọt, điểm SSSSS+.",
+        "🧧 THƯỢNG CÁT (HUSTer): Tình duyên nở rộ ở thư viện Tạ Quang Bửu, ra trường có gấu (nhớ mời cưới tớ).",
+        "🧧 TRUNG CÁT: Sức khỏe dồi dào để chạy deadline, không còn cảnh 'ngủ ngày cày đêm'.",
+        "🧧 QUẺ LỘC: Nhận được học bổng khuyến khích học tập, tiền về đầy ví (nhớ bao tớ ăn mỳ kay).",
+        "🧧 QUẺ MAY MẮN: Đăng ký tín chỉ 24 tín chỉ và 4 thê thành công ngay lần đầu.",
+        "🧧 QUẺ BÌNH AN: Đầu tư HDPE thành công, tương lai sáng lạn."
+    ];
+
+    let isShaking = false;
+
+    // === HÀM GIEO QUẺ CHÍNH ===
+    function gieoQue() {
+        if (isShaking) return;
+        isShaking = true;
+
+        const ongXam = document.getElementById('ong-xam');
+        
+        // 1. Rung lắc dữ dội
+        ongXam.classList.add('shake-hard');
+        
+        // 2. Sau 1.5s thì hiện kết quả
+        setTimeout(() => {
+            ongXam.classList.remove('shake-hard');
+            showResult();
+        }, 1500);
+    }
+
+    function showResult() {
+        const overlay = document.getElementById('result-overlay');
+        const card = document.getElementById('card-3d');
+        const textElem = document.getElementById('final-text');
+        
+        // Chọn nội dung ngẫu nhiên
+        const randomText = danhSachQue[Math.floor(Math.random() * danhSachQue.length)];
+        textElem.innerText = randomText;
+
+        // Hiện overlay
+        overlay.style.display = 'flex';
+        
+        // Animation xuất hiện thẻ bài
+        setTimeout(() => {
+            // Đặt về trạng thái chuẩn bị (mặt lưng, ở dưới thấp)
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0) rotateY(180deg) scale(1.1)'; 
+            
+            // Lật bài sang mặt trước
+            setTimeout(() => {
+                card.style.transform = 'translateY(0) rotateY(0deg) scale(1)';
+                // Kích hoạt pháo hoa khi lật bài xong
+                fireworkBurst();
+            }, 600);
+        }, 100);
+    }
+
+    function closeResult() {
+        const overlay = document.getElementById('result-overlay');
+        const card = document.getElementById('card-3d');
+        
+        // Ẩn đi
+        overlay.style.display = 'none';
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(100px) rotateY(180deg)';
+        isShaking = false;
+    }
+
+    // === HIỆU ỨNG HOA ĐÀO RƠI (SAKURA) ===
+    function createSakura() {
+        const container = document.getElementById('sakura-container');
+        const petal = document.createElement('div');
+        petal.classList.add('sakura');
+        
+        // Ngẫu nhiên vị trí và kích thước
+        petal.style.left = Math.random() * 100 + 'vw';
+        const size = Math.random() * 10 + 5 + 'px';
+        petal.style.width = size; petal.style.height = size;
+        
+        // Ngẫu nhiên thời gian rơi (chậm rãi)
+        petal.style.animationDuration = Math.random() * 5 + 5 + 's';
+        
+        container.appendChild(petal);
+        setTimeout(() => { petal.remove() }, 10000);
+    }
+    setInterval(createSakura, 300); // Tạo hoa mỗi 300ms
+
+    // === HIỆU ỨNG PHÁO HOA CANVAS (ĐƠN GIẢN HÓA) ===
+    const canvas = document.getElementById('canvas-firework');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function fireworkBurst() {
+        // Tạo 100 hạt pháo hoa từ tâm màn hình
+        for (let i = 0; i < 150; i++) {
+            particles.push({
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                vx: (Math.random() - 0.5) * 15, // Vận tốc nổ
+                vy: (Math.random() - 0.5) * 15,
+                alpha: 1,
+                color: `hsl(${Math.random() * 60 + 30}, 100%, 50%)` // Màu vàng/cam
+            });
+        }
+    }
+
+    function animateFireworks() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        particles.forEach((p, index) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.1; // Trọng lực
+            p.alpha -= 0.015; // Mờ dần
+
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (p.alpha <= 0) particles.splice(index, 1);
+        });
+        requestAnimationFrame(animateFireworks);
+    }
+    animateFireworks();
+
+</script>
+</body>
+</html>
